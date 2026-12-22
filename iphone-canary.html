@@ -21,18 +21,23 @@ const from64 = (x) => {
 };
 const to64 = (x) => btoa(Array.from(new Uint8Array(x), n => String.fromCharCode(n)).join(''))
   .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+const show = (code) => {
+  status.textContent = 'Тест остановился: ' + code + '. Windows остаётся закрыта.';
+};
 let req;
 try {
-  if (!isSecureContext || location.origin !== origin || !navigator.credentials) return;
+  if (!isSecureContext || location.origin !== origin) return show('WA_UI_ORIGIN');
+  if (!navigator.credentials) return show('WA_UI_CREDENTIAL_API');
+  if (!location.hash) return show('WA_UI_NO_REQUEST');
   req = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(from64(location.hash.slice(1))));
   if (req?.v !== 1 || !/^[A-Za-z0-9_-]{16}$/.test(req.ref) || !Number.isSafeInteger(req.expires) ||
-      !['register-test','sign-test'].includes(req.phase) || !req.options) return;
+      !['register-test','sign-test'].includes(req.phase) || !req.options) return show('WA_UI_INVALID_LINK');
   const ttl = () => req.expires * 1000 - Date.now();
-  if (ttl() <= 0 || ttl() > 185000) return;
+  if (ttl() <= 0 || ttl() > 185000) return show('WA_UI_LINK_TIME');
   const registering = req.phase === 'register-test';
   const options = req.options;
   const challenge = from64(options.challenge);
-  if (challenge.length !== 32 || (registering ? options.rp?.id !== rp : options.rpId !== rp)) return;
+  if (challenge.length !== 32 || (registering ? options.rp?.id !== rp : options.rpId !== rp)) return show('WA_UI_INVALID_SITE_REQUEST');
   const values = registering ? {
     challenge, rp: {id:rp,name:'Windows Access Lab — только тест'},
     user:{id:from64(options.user.id),name:'temporary-demo',displayName:'Временный тест'},
@@ -44,18 +49,21 @@ try {
     allowCredentials: Array.isArray(options.allowCredentials) && options.allowCredentials.length === 1
       ? [{type:'public-key',id:from64(options.allowCredentials[0].id)}] : []
   };
-  if (!registering && values.allowCredentials.length !== 1) return;
+  if (!registering && values.allowCredentials.length !== 1) return show('WA_UI_INVALID_CREDENTIAL_REQUEST');
   go.textContent = registering ? 'Создать временный тестовый ключ' : 'Подписать тестовый запрос';
   status.textContent = 'Действие добровольное и не выдаёт доступ. Запрос ' + req.ref;
   go.disabled = false;
   go.addEventListener('click', async () => {
     go.disabled = true;
+    let stage = 'WA_UI_PROVIDER';
     try {
-      if (ttl() <= 0) throw new Error('expired');
+      if (ttl() <= 0) return show('WA_UI_EXPIRED_BEFORE_ACTION');
       values.timeout = Math.min(90000, ttl());
       const cred = await (registering ? navigator.credentials.create({publicKey: values})
                                        : navigator.credentials.get({publicKey: values}));
-      if (!cred || ttl() <= 0) throw new Error('no result');
+      if (!cred) return show('WA_UI_EMPTY_CREDENTIAL');
+      if (ttl() <= 0) return show('WA_UI_EXPIRED_AFTER_ACTION');
+      stage = 'WA_UI_RESPONSE_ENCODING';
       const x = cred.response;
       const response = registering
           ? {clientDataJSON:to64(x.clientDataJSON),attestationObject:to64(x.attestationObject)}
@@ -63,11 +71,19 @@ try {
              signature:to64(x.signature),userHandle:x.userHandle ? to64(x.userHandle) : null};
       const value = 'WA1 ' + JSON.stringify({v:1,phase:req.phase,ref:req.ref,
           credential:{id:to64(cred.rawId),rawId:to64(cred.rawId),type:'public-key',response}});
-      if (value.length > 3000) throw new Error('oversize');
+      if (value.length > 3000) return show('WA_UI_RESPONSE_TOO_LARGE');
       reply.value = value; answer.hidden = false;
       status.textContent = 'Ответ готов. Перенеси его только в доверенную локальную проверку.';
-    } catch {
-      status.textContent = 'Отменено, истекло или ключ недоступен. Windows остаётся закрыта.';
+    } catch (error) {
+      const known = Object.freeze({
+        NotAllowedError:'WA_UI_NOT_ALLOWED', AbortError:'WA_UI_ABORT',
+        InvalidStateError:'WA_UI_STATE', SecurityError:'WA_UI_SECURITY',
+        ConstraintError:'WA_UI_CONSTRAINT', NotSupportedError:'WA_UI_UNSUPPORTED',
+        TypeError:'WA_UI_OPTIONS'
+      });
+      const named = stage === 'WA_UI_PROVIDER' && Object.hasOwn(known,error?.name)
+        ? known[error.name] : stage;
+      show(named);
     }
   }, {once:true});
   document.getElementById('copy').addEventListener('click', async () => {
@@ -75,7 +91,7 @@ try {
     catch {reply.focus();reply.select();status.textContent = 'Скопируй выделенный ответ вручную.';}
   });
   history.replaceState(null,'',location.pathname);
-} catch {}
+} catch { show('WA_UI_INVALID_LINK'); }
 })();
 </script></body></html>
 
