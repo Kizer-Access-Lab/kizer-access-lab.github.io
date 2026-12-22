@@ -1,0 +1,96 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action https://script.google.com https://script.googleusercontent.com; base-uri 'none'">
+<title>Ключ iPhone: тест без доступа</title>
+<style>body{font:17px/1.5 system-ui,sans-serif;background:#151b25;color:#f2f6ff;margin:0;padding:25px}main{max-width:34rem;margin:auto}button,textarea{font:inherit;margin:6px 0}button{min-height:48px;padding:8px 15px}textarea{box-sizing:border-box;width:100%;min-height:100px}p{max-width:52ch}</style></head>
+<body><main><h1>Проверка ключа iPhone</h1>
+<p>Только отдельный тест. Страница отправляет лишь ответ временного ключа и не открывает Windows.</p>
+<p id="state" role="status" aria-live="polite">Нет действующего тестового запроса.</p>
+<button type="button" id="go" disabled>Запустить тест</button>
+<form id="relay" method="post" action="https://script.google.com/macros/s/AKfycbwc5_--OJMoAUa8vBZ56clDEU3MLZ1mHylmwuXqSmTAmOMe9CAMdie-8qfG6wl1N_iX/exec"><input type="hidden" name="mode" value="pair-submit"><input type="hidden" name="ref"><input type="hidden" name="ticket"><input type="hidden" name="proof"></form>
+</main><script>
+(() => {
+'use strict';
+const status = document.getElementById('state'), go = document.getElementById('go'),
+      relay = document.getElementById('relay');
+const origin = 'https://kizer-access-lab.github.io', rp = 'kizer-access-lab.github.io';
+const from64 = (x) => {
+  if (typeof x !== 'string' || !/^[A-Za-z0-9_-]{1,2600}$/.test(x)) throw new Error('format');
+  return Uint8Array.from(atob(x.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
+};
+const to64 = (x) => btoa(Array.from(new Uint8Array(x), n => String.fromCharCode(n)).join(''))
+  .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+const show = (code) => {
+  status.textContent = 'Тест остановился: ' + code + '. Windows остаётся закрыта.';
+};
+let req;
+try {
+  if (!isSecureContext || location.origin !== origin) return show('WA_UI_ORIGIN');
+  if (!navigator.credentials) return show('WA_UI_CREDENTIAL_API');
+  if (!location.hash) return show('WA_UI_NO_REQUEST');
+  req = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(from64(location.hash.slice(1))));
+  if (!/^[A-Za-z0-9_-]{43}$/.test(req?.ticket) || req?.v !== 1 || !/^[A-Za-z0-9_-]{16}$/.test(req.ref) || !Number.isSafeInteger(req.expires) ||
+      req.phase !== 'register-test' || !req.options) return show('WA_UI_INVALID_LINK');
+  const ttl = () => req.expires * 1000 - Date.now();
+  if (ttl() <= 0 || ttl() > 185000) return show('WA_UI_LINK_TIME');
+  const registering = req.phase === 'register-test';
+  const options = req.options;
+  const challenge = from64(options.challenge);
+  if (challenge.length !== 32 || (registering ? options.rp?.id !== rp : options.rpId !== rp)) return show('WA_UI_INVALID_SITE_REQUEST');
+  const values = registering ? {
+    challenge, rp: {id:rp,name:'Windows Access Lab — только тест'},
+    user:{id:from64(options.user.id),name:'temporary-demo',displayName:'Временный тест'},
+    pubKeyCredParams:[{type:'public-key',alg:-7}],
+    authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},
+    attestation:'none'
+  } : {
+    challenge,rpId:rp,userVerification:'required',
+    allowCredentials: Array.isArray(options.allowCredentials) && options.allowCredentials.length === 1
+      ? [{type:'public-key',id:from64(options.allowCredentials[0].id)}] : []
+  };
+  if (!registering && values.allowCredentials.length !== 1) return show('WA_UI_INVALID_CREDENTIAL_REQUEST');
+  go.textContent = registering ? 'Создать временный тестовый ключ' : 'Подписать тестовый запрос';
+  status.textContent = 'Действие добровольное и не выдаёт доступ. Запрос ' + req.ref;
+  go.disabled = false;
+  go.addEventListener('click', async () => {
+    go.disabled = true;
+    let stage = 'WA_UI_PROVIDER';
+    try {
+      if (ttl() <= 0) return show('WA_UI_EXPIRED_BEFORE_ACTION');
+      values.timeout = Math.min(90000, ttl());
+      const cred = await (registering ? navigator.credentials.create({publicKey: values})
+                                       : navigator.credentials.get({publicKey: values}));
+      if (!cred) return show('WA_UI_EMPTY_CREDENTIAL');
+      if (ttl() <= 0) return show('WA_UI_EXPIRED_AFTER_ACTION');
+      stage = 'WA_UI_RESPONSE_ENCODING';
+      const x = cred.response;
+      const response = registering
+          ? {clientDataJSON:to64(x.clientDataJSON),attestationObject:to64(x.attestationObject)}
+          : {clientDataJSON:to64(x.clientDataJSON),authenticatorData:to64(x.authenticatorData),
+             signature:to64(x.signature),userHandle:x.userHandle ? to64(x.userHandle) : null};
+      const value = 'WA1 ' + JSON.stringify({v:1,phase:req.phase,ref:req.ref,
+          credential:{id:to64(cred.rawId),rawId:to64(cred.rawId),type:'public-key',response}});
+      if (value.length > 3000) return show('WA_UI_RESPONSE_TOO_LARGE');
+      relay.elements.namedItem('ref').value = req.ref;
+      relay.elements.namedItem('ticket').value = req.ticket;
+      relay.elements.namedItem('proof').value = value;
+      status.textContent = 'Отправляю тестовый ответ. Итог подтвердит только Windows.';
+      relay.submit();
+    } catch (error) {
+      const known = Object.freeze({
+        NotAllowedError:'WA_UI_NOT_ALLOWED', AbortError:'WA_UI_ABORT',
+        InvalidStateError:'WA_UI_STATE', SecurityError:'WA_UI_SECURITY',
+        ConstraintError:'WA_UI_CONSTRAINT', NotSupportedError:'WA_UI_UNSUPPORTED',
+        TypeError:'WA_UI_OPTIONS'
+      });
+      const named = stage === 'WA_UI_PROVIDER' && Object.hasOwn(known,error?.name)
+        ? known[error.name] : stage;
+      show(named);
+    }
+  }, {once:true});
+  history.replaceState(null,'',location.pathname);
+} catch { show('WA_UI_INVALID_LINK'); }
+})();
+</script></body></html>
+
