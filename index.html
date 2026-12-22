@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Окно доступа · тестовая страница</title>
+<style>
+:root{color-scheme:dark;font:16px/1.55 system-ui,sans-serif;background:#131923;color:#f1f5fc}*{box-sizing:border-box}
+body{margin:0;padding:clamp(18px,5vw,40px);min-height:100svh;display:grid;place-items:center}main{width:min(100%,440px);padding:clamp(20px,6vw,32px);background:#1d2633;border:1px solid #3b485b;border-radius:22px}
+.eyebrow{font-size:.8rem;color:#b7c7e0;letter-spacing:.09em;font-weight:700}h1{font-size:clamp(1.6rem,6vw,2.1rem);line-height:1.15;margin:.55em 0}p{margin:.7em 0;color:#cbd7e8}dl{border-block:1px solid #455269;padding:12px 0;display:grid;gap:6px 14px;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}dd,dt{margin:0}dt{color:#b7c7e0}dd{font-weight:650;overflow-wrap:anywhere}
+.actions{display:grid;gap:10px;margin-top:18px}button{appearance:none;min-height:48px;border-radius:11px;border:1px solid #8193aa;background:#26374b;color:white;font:inherit;font-weight:650;cursor:pointer;padding:8px 14px}button.primary{background:#add7ff;color:#101b2b;border-color:#add7ff}button:focus-visible{outline:3px solid #ffcc79;outline-offset:3px}button:disabled{opacity:.5;cursor:default}#verdict{min-height:3em;padding-top:10px;color:#e4eefb}.notes{font-size:.88rem;color:#bac8dc}
+</style></head><body><main>
+<div class="eyebrow">ТЕСТОВАЯ СТРАНИЦА</div>
+<h1>Окно доступа Windows</h1>
+<p>Так будет выглядеть запрос на iPhone. Этот файл не открывает доступ и ничего не отправляет.</p>
+<dl><dt>Запрос</dt><dd>Демо №01</dd><dt>Компьютер</dt><dd>Тестовый ПК</dd><dt>Действие</dt><dd>Только чтение статуса</dd><dt>Срок доступа</dt><dd>30 минут в рабочей версии</dd></dl>
+<div class="actions"><button type="button" class="primary" id="confirm">Проверить подтверждение</button><button type="button" id="cancel">Отменить</button><button type="button" id="expire" aria-label="Проверить отказ по истечении срока">Проверить просрочку</button><button type="button" id="reset" hidden>Новый демо-запрос</button></div>
+<p id="verdict" role="status" aria-live="polite">Доступ Windows закрыт.</p>
+<p class="notes">В рабочей версии на этом шаге Safari запросит ключ доступа. Подпись и разовый запрос проверит ПК, не эта страница.</p>
+</main><script>
+(() => {
+  'use strict';
+  const confirm = document.getElementById('confirm'), cancel = document.getElementById('cancel'),
+        expire = document.getElementById('expire'), reset = document.getElementById('reset'),
+        verdict = document.getElementById('verdict');
+  let pending = true;
+  function settle(text) {
+    if (!pending) return;
+    pending = false;
+    confirm.disabled = cancel.disabled = expire.disabled = true;
+    reset.hidden = false;
+    verdict.textContent = text;
+  }
+  confirm.addEventListener('click', () => settle('Демо-подтверждение принято. Доступ Windows не открыт.'));
+  cancel.addEventListener('click', () => settle('Запрос отменён. Доступ Windows закрыт.'));
+  expire.addEventListener('click', () => settle('Срок запроса истёк. Доступ Windows закрыт.'));
+  reset.addEventListener('click', () => {
+    pending = true;
+    confirm.disabled = cancel.disabled = expire.disabled = false;
+    reset.hidden = true;
+    verdict.textContent = 'Новый демо-запрос. Доступ Windows закрыт.';
+    confirm.focus();
+  });
+})();
+</script></body></html>
