@@ -33,7 +33,7 @@ try {
   if (!/^[A-Za-z0-9_-]{43}$/.test(req?.ticket) || req?.v !== 1 || !/^[A-Za-z0-9_-]{16}$/.test(req.ref) || !Number.isSafeInteger(req.expires) ||
       req.phase !== 'register-test' || !req.options) return show('WA_UI_INVALID_LINK');
   const ttl = () => req.expires * 1000 - Date.now();
-  if (ttl() <= 0 || ttl() > 185000) return show('WA_UI_LINK_TIME');
+  if (ttl() <= 0 || ttl() > 305000) return show('WA_UI_LINK_TIME');
   const registering = req.phase === 'register-test';
   const options = req.options;
   const challenge = from64(options.challenge);
@@ -58,7 +58,7 @@ try {
     let stage = 'WA_UI_PROVIDER';
     try {
       if (ttl() <= 0) return show('WA_UI_EXPIRED_BEFORE_ACTION');
-      values.timeout = Math.min(90000, ttl());
+      values.timeout = Math.min(120000, ttl());
       const cred = await (registering ? navigator.credentials.create({publicKey: values})
                                        : navigator.credentials.get({publicKey: values}));
       if (!cred) return show('WA_UI_EMPTY_CREDENTIAL');
