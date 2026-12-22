@@ -1,0 +1,81 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Ключ iPhone: тест без доступа</title>
+<style>body{font:17px/1.5 system-ui,sans-serif;background:#151b25;color:#f2f6ff;margin:0;padding:25px}main{max-width:34rem;margin:auto}button,textarea{font:inherit;margin:6px 0}button{min-height:48px;padding:8px 15px}textarea{box-sizing:border-box;width:100%;min-height:100px}p{max-width:52ch}</style></head>
+<body><main><h1>Проверка ключа iPhone</h1>
+<p>Только тест. Эта страница не открывает Windows и ничего не отправляет сама.</p>
+<p id="state" role="status" aria-live="polite">Нет действующего тестового запроса.</p>
+<button type="button" id="go" disabled>Запустить тест</button>
+<section id="answer" hidden><label for="reply">Ответ для локальной проверки</label><textarea id="reply" readonly></textarea><button type="button" id="copy">Скопировать ответ</button></section>
+</main><script>
+(() => {
+'use strict';
+const status = document.getElementById('state'), go = document.getElementById('go'),
+      answer = document.getElementById('answer'), reply = document.getElementById('reply');
+const origin = 'https://kizer-access-lab.github.io', rp = 'kizer-access-lab.github.io';
+const from64 = (x) => {
+  if (typeof x !== 'string' || !/^[A-Za-z0-9_-]{1,2600}$/.test(x)) throw new Error('format');
+  return Uint8Array.from(atob(x.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
+};
+const to64 = (x) => btoa(Array.from(new Uint8Array(x), n => String.fromCharCode(n)).join(''))
+  .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+let req;
+try {
+  if (!isSecureContext || location.origin !== origin || !navigator.credentials) return;
+  req = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(from64(location.hash.slice(1))));
+  if (req?.v !== 1 || !/^[A-Za-z0-9_-]{16}$/.test(req.ref) || !Number.isSafeInteger(req.expires) ||
+      !['register-test','sign-test'].includes(req.phase) || !req.options) return;
+  const ttl = () => req.expires * 1000 - Date.now();
+  if (ttl() <= 0 || ttl() > 185000) return;
+  const registering = req.phase === 'register-test';
+  const options = req.options;
+  const challenge = from64(options.challenge);
+  if (challenge.length !== 32 || (registering ? options.rp?.id !== rp : options.rpId !== rp)) return;
+  const values = registering ? {
+    challenge, rp: {id:rp,name:'Windows Access Lab — только тест'},
+    user:{id:from64(options.user.id),name:'temporary-demo',displayName:'Временный тест'},
+    pubKeyCredParams:[{type:'public-key',alg:-7}],
+    authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},
+    attestation:'none'
+  } : {
+    challenge,rpId:rp,userVerification:'required',
+    allowCredentials: Array.isArray(options.allowCredentials) && options.allowCredentials.length === 1
+      ? [{type:'public-key',id:from64(options.allowCredentials[0].id)}] : []
+  };
+  if (!registering && values.allowCredentials.length !== 1) return;
+  go.textContent = registering ? 'Создать временный тестовый ключ' : 'Подписать тестовый запрос';
+  status.textContent = 'Действие добровольное и не выдаёт доступ. Запрос ' + req.ref;
+  go.disabled = false;
+  go.addEventListener('click', async () => {
+    go.disabled = true;
+    try {
+      if (ttl() <= 0) throw new Error('expired');
+      values.timeout = Math.min(90000, ttl());
+      const cred = await (registering ? navigator.credentials.create({publicKey: values})
+                                       : navigator.credentials.get({publicKey: values}));
+      if (!cred || ttl() <= 0) throw new Error('no result');
+      const x = cred.response;
+      const response = registering
+          ? {clientDataJSON:to64(x.clientDataJSON),attestationObject:to64(x.attestationObject)}
+          : {clientDataJSON:to64(x.clientDataJSON),authenticatorData:to64(x.authenticatorData),
+             signature:to64(x.signature),userHandle:x.userHandle ? to64(x.userHandle) : null};
+      const value = 'WA1 ' + JSON.stringify({v:1,phase:req.phase,ref:req.ref,
+          credential:{id:to64(cred.rawId),rawId:to64(cred.rawId),type:'public-key',response}});
+      if (value.length > 3000) throw new Error('oversize');
+      reply.value = value; answer.hidden = false;
+      status.textContent = 'Ответ готов. Перенеси его только в доверенную локальную проверку.';
+    } catch {
+      status.textContent = 'Отменено, истекло или ключ недоступен. Windows остаётся закрыта.';
+    }
+  }, {once:true});
+  document.getElementById('copy').addEventListener('click', async () => {
+    try {await navigator.clipboard.writeText(reply.value); status.textContent = 'Ответ скопирован. Не отправляй его в ChatGPT.';}
+    catch {reply.focus();reply.select();status.textContent = 'Скопируй выделенный ответ вручную.';}
+  });
+  history.replaceState(null,'',location.pathname);
+} catch {}
+})();
+</script></body></html>
+
