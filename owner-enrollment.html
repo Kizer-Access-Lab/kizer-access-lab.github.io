@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'none'; frame-src 'none'; base-uri 'none'; connect-src 'none'; object-src 'none'">
+<title>KIZ-6: предложение ключа владельца</title>
+<style>
+body{font:17px/1.5 system-ui,sans-serif;background:#101821;color:#f1f6ff;margin:0;padding:22px}
+main{max-width:32rem;margin:auto}button{font:inherit;min-height:48px;padding:8px 14px}
+output{display:block;overflow-wrap:anywhere;font-family:monospace}dt{font-weight:600}
+dd{margin:0 0 12px}button:disabled{opacity:.65}p{max-width:52ch}
+</style>
+<script src="owner-enrollment.js" integrity="sha256-KjDvti4rc5X69Teq4OHpP9kmlh9/IQg7ASXVrgfZvWU=" defer></script>
+</head><body><main>
+<h1>Предложение ключа владельца</h1>
+<p>Создаёт ключ доступа для проверки. Не открывает Windows, не выдаёт права и не меняет список доверенных ключей.</p>
+<dl>
+<dt>Целевая установка</dt><dd id="install">—</dd>
+<dt>Действительно до (UTC)</dt><dd id="expiry">—</dd>
+<dt>Отпечаток SHA-256</dt><dd><output id="fingerprint">—</output></dd>
+<dt>Код сравнения</dt><dd><output id="code">—</output></dd>
+</dl>
+<p id="status" role="status" aria-live="polite">Нет проверенного приглашения.</p>
+<button id="create" type="button" disabled>Создать ключ</button>
+<button id="confirm" type="button" disabled>Подписать предложение</button>
+<button id="send" type="button" disabled>Передать предложение</button>
+<button id="cancel" type="button" disabled>Отмена</button>
+<p>Код сравнения — подсказка. Только отдельная личная проверка в локальной программе владельца может установить доверие. Ключ может синхронизироваться между устройствами.</p>
+
+</main></body></html>
