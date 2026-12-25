@@ -2,7 +2,7 @@
 // Unbound transport-only page. Never invokes WebAuthn, grants trust, or reads key material.
 (() => {
   const CLIENT="725510680142-bmhq9k2rqogh6sc0vntc3c28r2uv4kd5.apps.googleusercontent.com";
-  const DEPLOYMENT="AKfycbziImpwCMIA5pSPbZM1ytGFTyJt1Yw44fBF-YLJKgy3kyipkaRFqQO3Q_8OoGTJTvRG";
+  const DEPLOYMENT="AKfycbxxCVGs3i59CwURZayHl-ONKk4FQPtgy3G09HyUNtqwyxB30q-zKzYHqTvxAEl5SME0";
   const RP="https://kizer-access-lab.github.io";
   const emailScope="https://www.googleapis.com/auth/userinfo.email";
   const $=id=>document.getElementById(id);
