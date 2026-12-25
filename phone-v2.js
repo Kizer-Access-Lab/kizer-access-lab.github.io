@@ -3,7 +3,7 @@
 const RP="kizer-access-lab.github.io", ORIGIN="https://"+RP;
 const $=x=>document.getElementById(x), enc=new TextEncoder(), dec=new TextDecoder("utf-8",{fatal:true});
 const actions=new Set(["first","replace-old","replace-new","recover","status"]);
-const ttl=a=>a==="status"?30000:60000;
+const ttl=a=>a==="status"?900000:a==="first"?300000:60000;
 const abort=new AbortController();
 let invite=null, file=null, timer=null, finished=false, exporting=false;
 const b64=b=>btoa(Array.from(new Uint8Array(b),x=>String.fromCharCode(x)).join("")).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
@@ -77,7 +77,7 @@ $("act").addEventListener("click",async()=>{
     concat(Uint8Array.of(1,2,0,0),u16(id.length),u16(client.length),u16(der.length),auth,id,client,der):
     concat(enc.encode("KZF1"),u16(id.length),u16(client.length),u16(auth.length),u16(der.length),id,client,auth,der);
    fileReady(invite.action==="status"?"status-frame.bin":invite.action==="replace-old"?"old-fresh.bin":"fresh.bin",frame,
-     "Подпись готова. Передайте файл в личный чат. Только локальная проверка решает, принимать ли подпись.");
+     invite.action==="status"?"Подпись готова. Сохраните файл и передайте его в открытой вкладке транспорта. Только локальная проверка решает, принимать ли подпись.":"Подпись готова. Передайте файл в личный чат. Только локальная проверка решает, принимать ли подпись.");
   }
  }catch{stop("Операция отменена, просрочена или не поддерживается. Доступ закрыт.")}
 },{once:true});
